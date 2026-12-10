@@ -6,6 +6,7 @@ media/hls
 media/sprites
 media/frames
 media/incoming
+media/feedback
 media/.done
 media/manifest.json
 .venv

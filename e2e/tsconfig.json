@@ -8,5 +8,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["verify.ts"]
+  "include": ["verify.ts", "verify-feedback.ts"]
 }

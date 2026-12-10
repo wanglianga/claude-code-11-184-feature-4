@@ -29,6 +29,11 @@ export default function JudgePage() {
   return (
     <div className="page judge-page">
       <h2>评阅大厅（匿名评片）</h2>
+      <p className="nav-entry">
+        <Link className="btn btn-primary" data-testid="nav-feedback-admin" to="/feedback">
+          选角反馈：组内预览 / 确认 / 撤回 / 重发
+        </Link>
+      </p>
       {roles.map((role) => {
         const list = subs.filter((s) => s.roleKey === role.key);
         return (

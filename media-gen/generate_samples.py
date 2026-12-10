@@ -55,6 +55,21 @@ UPLOAD_CLIP = {"id": "xiake-a1-v2", "roleKey": "xiake", "actorKey": "actor1",
                "actorLabel": "演员·沈一舟", "version": 2, "hue": (34, 52, 86), "seed": 51,
                "duration": 12}
 
+# 选角反馈片段：仅"合规、获准"的片段才生成媒体文件。
+# fc-a3-2 / fc-a4-2 为受控不合规内容——这里刻意不出现任何文件，
+# 从物理上保证后续没有 URL 可请求、没有动作可触发。
+# pool/ 下为"单段替换/整份重发"备用片段（同样位于受控目录，仅后端鉴权后可取）。
+FEEDBACK_CLIPS = [
+    {"id": "fc-a3-1", "path": "feedback/fc-a3-1.webm",
+     "sourceVideo": "sub-xiake-a1-v1", "startSec": 248.0, "duration": 8},
+    {"id": "fc-a4-1", "path": "feedback/fc-a4-1.webm",
+     "sourceVideo": "sub-xiake-a2-v1", "startSec": 116.0, "duration": 8},
+    {"id": "pool/u-actor3", "path": "feedback/pool/u-actor3.webm",
+     "sourceVideo": "sub-xiake-a1-v1", "startSec": 328.0, "duration": 8},
+    {"id": "pool/u-actor4", "path": "feedback/pool/u-actor4.webm",
+     "sourceVideo": "sub-xiake-a2-v1", "startSec": 248.0, "duration": 8},
+]
+
 _font_cache: dict = {}
 
 
@@ -261,10 +276,48 @@ def build_one(cfg: dict) -> dict:
             "original": f"originals/{cfg['id']}.mp4", "hls": hls, "sprites": sprites}
 
 
+def make_feedback_clip(clip: dict) -> dict:
+    """从合规原片切出 8s 反馈片段（VP9/WebM，开源 Chromium 可直接解码）。
+
+    受控不合规片段不在 FEEDBACK_CLIPS 中，因此不会产生任何文件——
+    没有文件就没有 URL，前端也无从发起请求。
+    """
+    rel = clip["path"]
+    out = MEDIA / rel
+    out.parent.mkdir(parents=True, exist_ok=True)
+    src = MEDIA / "originals" / f"{clip['sourceVideo']}.mp4"
+    assert src.exists(), f"反馈片段源片不存在: {src}"
+    ff = ffmpeg_exe()
+    subprocess.run([ff, "-y", "-loglevel", "error",
+                    "-ss", str(clip["startSec"]), "-i", str(src),
+                    "-t", str(clip["duration"]),
+                    "-an", "-c:v", "libvpx-vp9", "-row-mt", "1",
+                    "-cpu-used", "5", "-deadline", "realtime",
+                    "-b:v", "1700k", "-minrate", "1700k", "-maxrate", "1700k",
+                    "-g", "60", "-keyint_min", "60", "-auto-alt-ref", "0",
+                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
+    return {"id": clip["id"], "path": rel,
+            "sourceVideo": clip["sourceVideo"], "startSec": clip["startSec"],
+            "durationSec": clip["duration"], "bytes": out.stat().st_size}
+
+
+def build_feedback_clips() -> list:
+    return [make_feedback_clip(c) for c in FEEDBACK_CLIPS]
+
+
 def main():
-    for d in ("originals", "hls", "sprites", "frames", "incoming"):
-        (MEDIA / d).mkdir(parents=True, exist_ok=True)
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    # 独立模式：只（重新）生成反馈片段，复用已存在的 originals，不重跑 40 分钟主流程
+    if only == "clips":
+        clips = build_feedback_clips()
+        manifest_path = MEDIA / "manifest.json"
+        manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
+        manifest["feedbackClips"] = clips
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+        print(f"反馈片段完成: {len(clips)} 条", flush=True)
+        return
+    for d in ("originals", "hls", "sprites", "frames", "incoming", "feedback"):
+        (MEDIA / d).mkdir(parents=True, exist_ok=True)
     cfgs = [c for c in VIDEOS if only is None or c["id"] == only]
     t0 = time.time()
     entries = []
@@ -277,6 +330,8 @@ def main():
     if only is None or only == up["id"]:
         size = encode_video(up, up["duration"], up_path)
         print(f"[upload-{up['id']}] {size / 1024 / 1024:.1f} MiB", flush=True)
+    # 合规反馈片段（受控片段无任何产物）
+    feedback_clips = build_feedback_clips() if only is None else []
     manifest = {
         "fps": FPS, "duration": 480,
         "framecode": {"x": FC_X, "y": FC_Y, "block": FC_B, "count": FC_N,
@@ -285,6 +340,7 @@ def main():
         "uploads": [{"id": up["id"], "roleKey": up["roleKey"], "actorKey": up["actorKey"],
                      "version": up["version"], "durationSec": up["duration"],
                      "path": f"incoming/{up['id']}.mp4"}],
+        "feedbackClips": feedback_clips,
     }
     if only is None:
         (MEDIA / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))

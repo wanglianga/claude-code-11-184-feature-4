@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { checkPassword, getSessionUser, issueToken, type SessionUser } from './auth.js';
 import { one, query } from './db.js';
 import { MEDIA_ROOT, processSubmission } from './media.js';
+import { registerFeedbackRoutes } from './feedbackRoutes.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -74,6 +75,8 @@ export function registerRoutes(app: FastifyInstance) {
     }
     return u;
   };
+
+  registerFeedbackRoutes(app, requireUser, requireRole);
 
   // ---------- 认证 ----------
   app.post('/api/auth/login', async (req, reply) => {

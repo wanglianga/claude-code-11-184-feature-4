@@ -10,6 +10,7 @@ import { MEDIA_ROOT } from './media.js';
 import { REPO_ROOT } from './paths.js';
 import { registerRoutes } from './routes.js';
 import { seed } from './seed.js';
+import { seedFeedback } from './feedbackSeed.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -30,13 +31,15 @@ async function main() {
 
   registerRoutes(app);
 
-  // 媒体静态文件（HLS 分片 / 雪碧图 / 原片 / 评语帧图）
+  // 媒体静态文件（HLS 分片 / 雪碧图 / 原片 / 评语帧图）。
+  // feedback/ 是受控目录：静态层一律拒绝，只能经 /api/feedback/clips/:id/media 鉴权后取流。
   await app.register(fastifyStatic, {
     root: MEDIA_ROOT,
     prefix: '/media/',
     decorateReply: false,
     acceptRanges: true,
     maxAge: '1h',
+    allowedPath: (pathName) => !pathName.includes(`${path.sep}feedback${path.sep}`),
     setHeaders(res, filePath) {
       if (filePath.endsWith('.m3u8')) {
         res.setHeader('Cache-Control', 'no-cache');
@@ -68,6 +71,7 @@ async function main() {
 
   await migrate();
   await seed();
+  await seedFeedback();
   await app.listen({ port: PORT, host: HOST });
   console.log(`[server] 评阅台后端已启动: http://127.0.0.1:${PORT}`);
 }

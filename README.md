@@ -24,6 +24,26 @@
 - **快速 seek**：VP9/fMP4-HLS 2 秒分片、GOP 对齐，缓冲窗口 4s，松手后 ≤1.6s 显示落点画面。
 - **评语不可改写**：评语存截帧图片 + 帧码时点 + 提交版次；演员补交新版次或撤回后，旧评语仍指向原版次的画面与原片。
 
+## 选角反馈：组内预览 → 确认 → 撤回 / 重发 → 本人查看
+
+未入选演员申请查看获准反馈时，选角组从内部记录挑出两个**动作片段**与文字说明，经组内预览、确认批准后送达本人，并支持单段撤回、单段替换与整份重发。
+
+样本与页面：
+
+- 两名**同名**演员「林知秋」（账号 actor3 / actor4，不同 user id，以账号区分）；每人一份反馈包，各含两条**同名**片段「动作片段」。
+- 每人的第 1 条合规：持有**合法站内时点链接**（同源 `/play/<原片>?t=<秒>`，白名单校验，拒绝外站/协议相对 URL）+ 受控目录里的 8s VP9/WebM 片段；第 2 条为**受控不合规内容**，仅组内文字留档——不生成媒体文件、不持有链接、不下发本人、前端无任何可触发元素，因此不能触发动作或请求。
+- 评委页 `/feedback`：组内预览（合规片段可播、受控段只显示留档）、确认批准、单段撤回、单段替换、整份重发。
+- 本人页 `/my-feedback`：只返回本人**当前已批准**反馈包中的合规片段；草稿、被重发取代的旧包、受控段一律不可见。
+- 站内链接落地页 `/play/:id?t=`：取 HLS 流前先经 `play-info` 鉴权，演员只有在本人获准反馈含该原片时才拿到播放地址。
+
+可见性与留痕底线：
+
+- **撤回**只关闭片段媒体：下一次访问该片段媒体返回 **410 Gone**、本人页不再渲染播放器；但片段文字说明与合法站内链接**保留可用**（链接继续授权、仍可取流）。
+- **单段替换**：旧段置 `replaced` 留痕（媒体 403/410 不可取），新段同包同序号立即获准；反馈包、文字说明与其余片段不变。
+- **整份重发**：旧包置 `superseded`（本人任何访问都取不到，直取 403），新建草稿仅复制**当前仍获准**片段与全部文字说明（受控/撤回/替换历史不带入），重新批准后对本人生效。
+- 片段媒体不放在公开静态信任面：`/media/feedback/` 被静态层封禁，只能经 `/api/feedback/clips/:id/media` 鉴权后按 Range 吐字节（越权 403、撤回 410、受控 404）。
+- 批准后本人接口在 **1 秒内**首次返回文字（E2E 实测约 90–370ms，含 UI 渲染约 130–150ms）。
+
 ## 快速开始（本地）
 
 前置：Node 22、Python 3.12、PostgreSQL（`postgres://ccdev:ccdev@127.0.0.1:5432/ccdev`）、ffmpeg（或 `pip install imageio-ffmpeg` 自动提供）。
@@ -65,17 +85,20 @@ docker compose up --build
 | --- | --- | --- |
 | actor1 | actor1 | 演员·沈一舟（样片：侠客沈青 v1、老者周翁 v1） |
 | actor2 | actor2 | 演员·陆千寻（样片：侠客沈青 v1，用于对照） |
-| judge1 | judge1 | 评委·周 |
+| actor3 | actor3 | 演员·**林知秋**（选角反馈样本，同名演员之一） |
+| actor4 | actor4 | 演员·**林知秋**（选角反馈样本，同名演员之二；与 actor3 同名不同人） |
+| judge1 | judge1 | 评委·周（含选角组反馈预览/批准/撤回权限） |
 | judge2 | judge2 | 评委·吴 |
 
-> 仅用于本地/隔离环境演示，非生产配置。
+> 仅用于本地/隔离环境演示，非生产配置。反馈样本以 `draft` 草稿落地，可在评委页 `/feedback` 走完整流程；验证脚本开头会调用 `POST /api/feedback/admin/reset-demo`（judge only）把样本重置回双草稿基线，因此可重复执行。
 
 ## 验证方式
 
 ```bash
 npm start                  # 先启动服务（另开终端）
-npm run verify             # Playwright E2E，报告输出到 e2e/report/report.md
-# 若服务运行在 Docker/其他地址：BASE_URL=http://127.0.0.1:8080 npm run verify
+npm run verify             # 原有评阅台 Playwright E2E（report/report.md）
+npm run verify:feedback    # 选角反馈流程 E2E：独立双 Chromium（report/feedback-report.md）
+# 若服务运行在 Docker/其他地址：BASE_URL=http://127.0.0.1:8080 npm run verify:feedback
 ```
 
 E2E 在新 Chromium 上施加 6 Mbps 下行 / 100 ms RTT（CDP `Network.emulateNetworkConditions`），完整执行：
@@ -111,16 +134,33 @@ E2E 在新 Chromium 上施加 6 Mbps 下行 / 100 ms RTT（CDP `Network.emulateN
 另实际执行过：生产构建（`npm run build`）后 `node server/dist/index.js` 启动并冒烟通过
 （SPA 路由、HLS 播放清单、雪碧图、上传转码、撤回接口均 200/正常）。
 Dockerfile/Compose 已提供但未在本容器内构建运行（本容器无 docker 命令）。
+
+### 选角反馈流程的实际验证结果（2026-12-10，独立双 Chromium）
+
+实际执行 `npm run verify:feedback`，**36/36 断言全部通过**；随后在脏库上复跑一次同样 36/36 通过（开头 `reset-demo` 保证可重复）。
+评委操作与候选人查看分别跑在**两个相互独立的 Chromium 实例**（独立进程、独立 cookie 仓），同名另一位演员用第三个独立上下文：
+
+- **样本**：两名同名演员（均显示「林知秋」，账号 actor3/actor4），每人两包各两条同名片段「动作片段」；合规段持合法站内时点链接，受控段 `mediaUrl/linkUrl` 均为 null 且 DOM 内可触发元素数为 0。
+- **预览/批准**：组内预览合规片段 `loadeddata` 90–204ms；批准前本人 `/my` 为空、直取媒体 403、`play-info` 403 且该阶段零 `/media` 请求。
+- **1 秒文字**：批准点击 → 本人接口首次返回文字实测 90–367ms（要求 ≤1s），UI 渲染 131–142ms。
+- **本人只读批准部分**：本人接口仅 1 条合规获准段，响应体不含受控段 id；同名演员互相取片段/反馈包均 403。
+- **撤回**：撤回后本人页无 `<video>`，媒体二次访问 **410**；文字说明与合法链接保留，链接 `play-info` 仍授权并 HLS 200。
+- **受控零请求**：演员浏览器应用侧对受控片段 id 的网络命中 **0**；5 个负向安全探针状态 `[403,404,410,403,403]`，无任何媒体类 2xx 泄出。
+- **替换 vs 重发（范围/等待，详见 feedback-report.md）**：单段替换在原包内新增 1 段（约 148–256ms、片段 1.66 MiB），旧段留痕、其余不动；整份重发新建草稿仅带 1 条仍获准片段并复制全部文字（约 188–348ms），重发窗口本人取不到旧包（直取 403），再批准后只见新包。
 <!-- /VERIFY:RESULTS -->
 
 ## 目录结构
 
 ```
-server/    Fastify 后端：认证(cookie+HMAC)、提交/撤回、评语(截帧绑定)、邀请、媒体管线(ffmpeg→VP9/fMP4-HLS+雪碧)
-web/       React+Vite 前端：评阅台（播放器/拖动预览/帧码）、演员台、评语详情
-media-gen/ 样片生成器（Python+numpy/PIL→ffmpeg libvpx-vp9 CBR），prompts.json 为提示词脚本
-e2e/       Playwright 验证脚本（6Mbps/100ms 节流、帧码解码、流量统计）
-media/     生成的媒体（originals/hls/sprites/frames/incoming + manifest.json）
+server/    Fastify 后端：认证(cookie+HMAC)、提交/撤回、评语(截帧绑定)、邀请、媒体管线(ffmpeg→VP9/fMP4-HLS+雪碧)、
+           选角反馈(feedbackRoutes 鉴权媒体/批准/撤回/替换/重发 + feedbackSeed 同名样本)
+web/       React+Vite 前端：评阅台（播放器/拖动预览/帧码）、演员台、评语详情、
+           反馈管理页(/feedback)、本人反馈页(/my-feedback)、站内链接播放页(/play)
+media-gen/ 样片生成器（Python+numpy/PIL→ffmpeg libvpx-vp9 CBR），prompts.json 为提示词脚本；
+           含反馈片段切出（合规段 + 替换池，受控段不生成任何文件）
+e2e/       Playwright 验证脚本：verify.ts（6Mbps/100ms 节流、帧码解码、流量统计）、
+           verify-feedback.ts（独立双 Chromium 反馈全流程与计时）
+media/     生成的媒体（originals/hls/sprites/frames/incoming/feedback + manifest.json）
 ```
 
 ## 环境变量

@@ -52,7 +52,8 @@ export default function LoginPage() {
           {busy ? '登录中…' : '登录'}
         </button>
         <p className="muted">
-          测试账号：演员 actor1/actor1、actor2/actor2；评委 judge1/judge1、judge2/judge2
+          测试账号：演员 actor1/actor1、actor2/actor2，同名演员 actor3/actor3、actor4/actor4（均名林知秋）；
+          评委 judge1/judge1、judge2/judge2
         </p>
       </form>
     </div>

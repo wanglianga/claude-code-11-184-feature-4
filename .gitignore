@@ -5,6 +5,7 @@ media/hls/
 media/sprites/
 media/frames/
 media/incoming/
+media/feedback/
 media/.done
 e2e/report/
 .venv/

@@ -82,6 +82,11 @@ export default function ActorPage() {
   return (
     <div className="page actor-page">
       <h2>演员工作台</h2>
+      <p className="nav-entry">
+        <Link className="btn btn-primary" data-testid="nav-my-feedback" to="/my-feedback">
+          查看我的选角反馈
+        </Link>
+      </p>
 
       <section>
         <h3>提交新片（按角色）</h3>

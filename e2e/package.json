@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "verify": "tsx verify.ts"
+    "verify": "tsx verify.ts",
+    "verify:feedback": "tsx verify-feedback.ts"
   },
   "dependencies": {
     "playwright": "1.49.1",

@@ -63,6 +63,43 @@ export interface Invitation {
   actor_name?: string;
 }
 
+export type FeedbackClipStatus = 'approved' | 'withdrawn' | 'replaced' | 'controlled';
+export type FeedbackPacketStatus = 'draft' | 'approved' | 'superseded';
+
+export interface FeedbackClip {
+  id: string;
+  packetId: string;
+  title: string;
+  clipNo: number;
+  note: string;
+  compliant: boolean;
+  status: FeedbackClipStatus;
+  linkUrl: string | null;
+  linkTimeSec: number | null;
+  sourceSubmissionId: string | null;
+  replacedByClipId: string | null;
+  mediaUrl: string | null;
+  viewerRole: 'actor' | 'judge';
+}
+
+export interface FeedbackPacket {
+  id: string;
+  status: FeedbackPacketStatus;
+  note: string;
+  createdAt: string;
+  approvedAt: string | null;
+  replacesPacketId: string | null;
+  actor: { id: string; username: string; displayName: string };
+  clips: FeedbackClip[];
+}
+
+export interface PlayInfo {
+  submissionId: string;
+  hlsUrl: string;
+  durationSec: number | null;
+  timeSec: number;
+}
+
 async function request(path: string, init?: RequestInit) {
   const res = await fetch(path, { credentials: 'same-origin', ...init });
   if (!res.ok) {

@@ -3,8 +3,11 @@ import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api, type User } from './api';
 import ActorPage from './pages/ActorPage';
 import CommentPage from './pages/CommentPage';
+import FeedbackAdminPage from './pages/FeedbackAdminPage';
+import FeedbackMyPage from './pages/FeedbackMyPage';
 import JudgePage from './pages/JudgePage';
 import LoginPage from './pages/LoginPage';
+import PlayPage from './pages/PlayPage';
 import ReviewPage from './pages/ReviewPage';
 
 interface AuthCtx {
@@ -88,6 +91,9 @@ export default function App() {
           <Route path="/judge" element={<JudgePage />} />
           <Route path="/review/:id" element={<ReviewPage />} />
           <Route path="/comments/:id" element={<CommentPage />} />
+          <Route path="/feedback" element={<FeedbackAdminPage />} />
+          <Route path="/my-feedback" element={<FeedbackMyPage />} />
+          <Route path="/play/:submissionId" element={<PlayPage />} />
         </Routes>
       </Shell>
     </Ctx.Provider>

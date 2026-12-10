@@ -65,6 +65,38 @@ CREATE TABLE IF NOT EXISTS invitations (
   message TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- 选角组反馈包：整份文字说明 + 两个动作片段；draft 组内预览，approved 对本人可见，
+-- superseded 表示已被整份重发取代（历史保留，本人任何访问都取不到旧包）。
+CREATE TABLE IF NOT EXISTS feedback_packets (
+  id TEXT PRIMARY KEY,
+  actor_id TEXT NOT NULL REFERENCES users(id),
+  created_by TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL CHECK (status IN ('draft','approved','superseded')),
+  note TEXT NOT NULL DEFAULT '',
+  replaces_packet_id TEXT REFERENCES feedback_packets(id),
+  approved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- 反馈片段：同名两条；compliant=false 为受控不合规内容（仅内部记录，永不下发 URL、
+-- 不提供播放）。approved 可见；withdrawn 撤回；replaced 被单段替换（由 replaced_by 指向新段）。
+CREATE TABLE IF NOT EXISTS feedback_clips (
+  id TEXT PRIMARY KEY,
+  packet_id TEXT NOT NULL REFERENCES feedback_packets(id),
+  title TEXT NOT NULL,
+  clip_no INT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  compliant BOOLEAN NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('approved','withdrawn','replaced','controlled')),
+  media_path TEXT,
+  link_url TEXT,
+  link_time_sec REAL,
+  source_submission_id TEXT REFERENCES submissions(id),
+  replaced_by_clip_id TEXT REFERENCES feedback_clips(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  withdrawn_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_packets_actor ON feedback_packets(actor_id, status);
+CREATE INDEX IF NOT EXISTS idx_feedback_clips_packet ON feedback_clips(packet_id);
 `;
 
 export async function migrate() {

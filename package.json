@@ -10,6 +10,7 @@
     "dev:web": "npm --prefix web run dev",
     "build": "npm --prefix web run build && npm --prefix server run build",
     "start": "node server/dist/index.js",
-    "verify": "npm --prefix e2e run verify"
+    "verify": "npm --prefix e2e run verify",
+    "verify:feedback": "npm --prefix e2e run verify:feedback"
   }
 }
